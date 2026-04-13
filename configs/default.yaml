@@ -1,0 +1,102 @@
+# ============================================================
+# LigandProteinModel — Default Experiment Configuration
+# ============================================================
+
+experiment:
+  name: "ligand_protein_baseline"
+  seed: 42
+  log_dir: "logs/"
+  checkpoint_dir: "checkpoints/"
+
+# ------------------------------------------------------------
+# Data
+# ------------------------------------------------------------
+data:
+  train_csv: "data/processed/train.csv"
+  val_csv:   "data/processed/val.csv"
+  test_csv:  "data/processed/test.csv"
+
+  smiles_col:   "smiles"
+  sequence_col: "sequence"
+  max_protein_len: 1024
+
+  num_workers: 4
+  batch_size:  32
+  pin_memory:  true
+
+# ------------------------------------------------------------
+# Model
+# ------------------------------------------------------------
+model:
+  # Ligand GNN (GATv2)
+  ligand_in_channels:      78
+  ligand_hidden_channels:  256
+  ligand_out_channels:     256
+  ligand_edge_dim:         6
+  ligand_num_layers:       4
+  ligand_num_heads:        4
+  ligand_pooling:          "mean"
+
+  # Protein encoder (ESM-2)
+  esm_model_name:      "esm2_t6_8M_UR50D"   # smallest/fastest; swap for larger
+  protein_out_channels: 256
+  freeze_esm:           true                 # set false to fine-tune ESM-2
+  protein_extra_layers: 1
+
+  # Cross-attention fusion
+  fusion_d_model:    256
+  fusion_num_heads:  8
+  fusion_num_layers: 2
+
+  # Multi-task heads
+  tasks: ["affinity"]   # add: "is_active", "solubility", "permeability", "toxicity"
+  head_hidden_dim: 128
+
+  # Shared
+  dropout: 0.1
+
+# ------------------------------------------------------------
+# Loss
+# ------------------------------------------------------------
+loss:
+  weighting: "fixed"         # "fixed" | "uncertainty"
+  task_types:
+    affinity:     "regression"
+    is_active:    "classification"
+    solubility:   "regression"
+    permeability: "regression"
+    toxicity:     "classification"
+  task_weights:
+    affinity:     1.0
+    is_active:    1.0
+    solubility:   0.5
+    permeability: 0.5
+    toxicity:     1.0
+
+# ------------------------------------------------------------
+# Training
+# ------------------------------------------------------------
+training:
+  lr:            1.0e-4
+  weight_decay:  1.0e-2
+  warmup_steps:  1000
+  max_steps:     50000
+  gradient_clip: 1.0
+
+  # PyTorch Lightning Trainer settings
+  accelerator:   "auto"       # "cpu" | "gpu" | "mps" | "auto"
+  devices:       1
+  precision:     "16-mixed"   # "32" | "16-mixed" | "bf16-mixed"
+  accumulate_grad_batches: 1
+
+  val_check_interval:   1.0   # fraction of epoch
+  log_every_n_steps:    50
+
+# ------------------------------------------------------------
+# Logging (Weights & Biases)
+# ------------------------------------------------------------
+wandb:
+  enabled: false
+  project: "LigandProteinModel"
+  entity:  null               # your W&B username/team
+  tags:    ["baseline", "affinity"]
